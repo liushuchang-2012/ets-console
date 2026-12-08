@@ -52,8 +52,8 @@
 
 | 包 | 大小 | 适合 |
 |---|---|---|
-| `ets-console-*-win-x64-full.zip` | ~40 MB | **什么都不用装**，内置 Node 运行时。解压 → 双击 `ETS作业台.exe` |
-| `ets-console-*-win-x64.zip` | < 1 MB | 机器上已经有 Node 18+，或者愿意让脚本自动下 |
+| `ets-console-full-1.1.0.zip` | 33.7 MB | **什么都不用装**，内置 Node 24。解压 → 双击 `启动.bat`（或 `ETS作业台.exe`） |
+| `ets-console-1.1.0.zip` | 247 KB | 机器上已经有 Node 18+，或者愿意让脚本自动下 |
 
 解压到**任意目录**（路径带空格、带中文都可以，别放 C 盘根目录），双击 `ETS作业台.exe` 或 `启动.bat`。
 
