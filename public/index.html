@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="zh-CN" data-always="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ETS 作业台</title>
+<style>
+:root{
+  --paper:#f4f8fb; --sheet:#fff; --ink:#2b2f33; --ink2:#52585e; --muted:#8a949e; --dim:#a8b2bb;
+  --line:#e9eff4; --line2:#d6e1e9; --accent:#2fbf7a; --ok:#22b573; --tint:#f0fff4; --warn:#e8890c; --bad:#d0503f;
+  --fs:15px; --r:14px;
+  --sans:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --serif:Georgia,"Songti SC","Times New Roman",serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:var(--fs)/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+[hidden]{display:none!important}
+
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:12px 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand b{display:block;font-family:var(--serif);font-size:calc(var(--fs)*1.25);letter-spacing:.2px;line-height:1.2}
+.brand .sub{display:block;color:var(--muted);font-size:calc(var(--fs)*.8)}
+.tools{display:flex;gap:8px;align-items:center}
+.ghost{padding:6px 12px;border-radius:999px;color:var(--ink2);transition:.15s}
+.ghost:hover{background:#eef5f9;color:var(--ink)}
+.ghost.on{background:var(--tint);color:var(--ok);font-weight:600}
+.solid{padding:8px 16px;border-radius:999px;background:var(--accent);color:#fff;font-weight:600;transition:.15s;white-space:nowrap}
+.solid:hover{filter:brightness(1.05)}
+.solid[disabled]{opacity:.5;cursor:default}
+
+.shell{display:grid;grid-template-columns:296px minmax(0,1fr);gap:16px;max-width:1440px;margin:0 auto;padding:16px 22px 56px;align-items:start}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}}
+
+.rail{position:sticky;top:76px;background:var(--sheet);border-radius:var(--r);padding:12px;box-shadow:0 1px 2px rgba(30,50,70,.05)}
+@media(max-width:900px){.rail{position:static}}
+.railhead{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 8px;color:var(--muted);font-size:calc(var(--fs)*.85)}
+.railhead .cnt{color:var(--ok);font-family:var(--mono)}
+.tabs{display:flex;gap:4px;background:#eef4f8;border-radius:999px;padding:3px;margin-bottom:10px}
+.tabs button{flex:1;padding:6px 0;border-radius:999px;color:var(--ink2);font-size:calc(var(--fs)*.9);transition:.15s}
+.tabs button.on{background:#fff;color:var(--ok);font-weight:600;box-shadow:0 1px 3px rgba(30,50,70,.08)}
+.list{display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 210px);overflow:auto}
+.list::-webkit-scrollbar{width:6px}
+.list::-webkit-scrollbar-thumb{background:#dbe6ee;border-radius:3px}
+.hw{text-align:left;padding:9px 10px;border-radius:9px;border-left:3px solid transparent;transition:.12s;width:100%}
+.hw:hover{background:#f7fbfe}
+.hw.on{background:var(--tint);border-left-color:var(--accent)}
+.hw .n{display:flex;justify-content:space-between;gap:8px;font-size:calc(var(--fs)*.95)}
+.hw .n b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hw .n i{font-style:normal;color:var(--dim);font-family:var(--mono);font-size:calc(var(--fs)*.78);flex:0 0 auto}
+.hw .m{color:var(--muted);font-size:calc(var(--fs)*.8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hw.on .m{color:var(--ink2)}
+.empty{padding:14px;text-align:center;color:var(--dim);font-size:calc(var(--fs)*.9)}
+
+.doc{background:var(--sheet);border-radius:var(--r);padding:26px 34px 44px;box-shadow:0 1px 2px rgba(30,50,70,.05);min-height:70vh}
+.doc.empty{display:grid;place-items:center;color:var(--dim)}
+.doc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:14px;border-bottom:1px solid var(--line2)}
+.doc-head h1{margin:0;font-family:var(--serif);font-size:calc(var(--fs)*1.7);font-weight:600;line-height:1.25}
+.doc-meta{color:var(--muted);font-size:calc(var(--fs)*.85);margin-top:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{padding:1px 9px;border-radius:999px;background:#f1f7fb;color:var(--ink2);font-size:calc(var(--fs)*.78)}
+.chip.ok{background:var(--tint);color:var(--ok)}
+.chip.warn{background:#fff6e8;color:var(--warn)}
+.chip.got{background:#eef8f2;color:#2a8f5d;font-variant-numeric:tabular-nums}
+
+.pager{display:flex;gap:6px;flex-wrap:wrap;padding:14px 0 4px}
+.pg{min-width:34px;padding:5px 9px;border-radius:8px;background:#f4f8fb;color:var(--ink2);font-family:var(--mono);font-size:calc(var(--fs)*.85);transition:.12s}
+.pg:hover{background:#e8f2f8}
+.pg.done{box-shadow:inset 0 0 0 1px rgba(47,191,122,.45);color:var(--ok)}
+.pg.scored::after{content:"·";margin-left:2px;font-weight:700;color:#2a8f5d}
+.pg.on,.pg.on.done{background:var(--accent);color:#fff;box-shadow:none}
+.pg.on.done{color:#fff}
+
+.q{margin-top:18px}
+.q-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
+.q-top .t{font-family:var(--serif);font-size:calc(var(--fs)*1.15);font-weight:600}
+.q-top .pt{color:var(--muted);font-size:calc(var(--fs)*.82)}
+.q-top .got{color:#2a8f5d;font-size:calc(var(--fs)*.82);font-variant-numeric:tabular-nums}
+.q-top .nogot{color:var(--dim);font-size:calc(var(--fs)*.82)}
+.rec-row .pt{color:var(--dim);font-size:calc(var(--fs)*.85)}
+.rec-row .pt.warn{color:#b4472a}
+.script{white-space:pre-wrap;line-height:1.85;color:var(--ink);margin:6px 0 0;text-wrap:pretty}
+.script.dim{color:var(--dim)}
+
+.media{display:flex;align-items:center;gap:10px;margin:14px 0 0}
+.play{width:32px;height:32px;border-radius:50%;background:var(--tint);display:grid;place-items:center;flex:0 0 auto}
+.play::before{content:"";border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent var(--accent);margin-left:2px}
+.play.on::before{width:8px;height:12px;border:0;background:var(--accent);margin:0;content:""}
+.track{flex:1;height:4px;border-radius:2px;background:#e6eef4;cursor:pointer;position:relative}
+.track .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent);border-radius:2px}
+.t{font-family:var(--mono);font-size:calc(var(--fs)*.8);color:var(--muted)}
+img.pic{display:block;max-width:min(100%,560px);max-height:340px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:12px;cursor:zoom-in}
+
+details.ans{margin-top:16px;border:1px solid var(--line);border-radius:10px;background:#fbfdfe}
+details.ans>summary{list-style:none;cursor:pointer;padding:9px 14px;color:var(--ink2);font-size:calc(var(--fs)*.9);display:flex;align-items:center;gap:8px}
+details.ans>summary::-webkit-details-marker{display:none}
+details.ans>summary::before{content:"▸";color:var(--accent);transition:.15s}
+details.ans[open]>summary::before{transform:rotate(90deg)}
+details.ans .body{padding:0 14px 12px}
+.qa{padding:8px 0;border-top:1px dashed var(--line)}
+.qa:first-child{border-top:0}
+.qa .qq{color:var(--ink2);font-size:calc(var(--fs)*.9)}
+.qa .aa{margin-top:3px;color:var(--ok);font-weight:600}
+.qa .op{color:var(--dim);font-size:calc(var(--fs)*.85);margin-top:2px}
+.qa .op b{color:var(--ink2)}
+.qa .op b.ok{color:var(--ok);text-decoration:underline;text-underline-offset:2px}
+.pts{margin:0;padding-left:18px;color:var(--ink2)}
+.pts li{margin:2px 0}
+
+.rec{margin-top:18px;border-top:1px solid var(--line2);padding-top:16px}
+.rec-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mic{display:inline-flex;align-items:center;gap:9px;padding:9px 18px;border-radius:999px;background:var(--accent);color:#fff;font-weight:600}
+.mic.on{background:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(208,80,63,.16)}}
+.mic[disabled]{opacity:.5}
+.mic.alt{background:#f7fafc;border:1px solid #cfdae3;color:var(--ink-2);font-weight:500;cursor:pointer}
+.mic.alt:hover{border-color:var(--accent);color:var(--accent);background:var(--tint)}
+.rec-time{font-family:var(--mono);color:var(--muted)}
+.dev{max-width:190px;padding:6px 8px;border-radius:8px;border:1px solid #cfdae3;background:#fff;color:var(--ink-2);font-size:12.5px}
+.meter{height:4px;margin-top:10px;border-radius:99px;background:#edf2f6;overflow:hidden;opacity:0;transition:opacity .2s}
+.meter.show{opacity:1}
+.meter i{display:block;height:100%;width:0;background:#b9c6d1;transition:width .1s linear}
+.meter.hot i{background:var(--accent)}
+.rec-out{margin-top:12px;display:none}
+.rec-out.show{display:block}
+.scorebar{display:flex;align-items:center;gap:10px}
+.score-num{font-family:var(--mono);font-size:calc(var(--fs)*1.6);color:var(--ok);font-weight:600}
+.bar-bg{flex:1;height:6px;border-radius:3px;background:#eef4f8;overflow:hidden}
+.bar-bg i{display:block;height:100%;background:var(--accent);width:0;transition:.4s}
+.heard{margin-top:8px;color:var(--ink2);font-size:calc(var(--fs)*.88)}
+.heard em{font-style:normal;color:var(--dim)}
+.qc{margin-top:10px;padding:9px 12px;border-radius:10px;background:#f6fafd;border:1px solid var(--line);font-size:calc(var(--fs)*.82);color:var(--ink2);line-height:1.65}
+.qc .head{display:flex;align-items:center;gap:7px;color:var(--ink);font-weight:600}
+.qc .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.qc.warn{border-color:#f3e3cc;background:#fffaf2}
+.qc.warn .dot{background:#e08c1e}
+.qc.bad{border-color:#f3d5cd;background:#fff7f4}
+.qc.bad .dot{background:#c0432a}
+.qc .kv{color:var(--dim);font-family:var(--mono);font-size:calc(var(--fs)*.78)}
+.qc ul{margin:4px 0 0;padding-left:16px}
+.qc li{margin:2px 0}
+
+.foot{display:flex;justify-content:space-between;gap:12px;margin-top:22px;flex-wrap:wrap}
+.foot .left{display:flex;gap:8px;flex-wrap:wrap}
+.foot .right{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.foot .right .ghost{color:var(--accent);border-color:rgba(47,191,122,.45)}
+.note{margin-top:14px;display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--tint);color:#2b6b52;font-size:calc(var(--fs)*.85);line-height:1.6}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#22323c;color:#fff;padding:9px 16px;border-radius:999px;font-size:calc(var(--fs)*.9);z-index:60;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+#lb{position:fixed;inset:0;background:rgba(12,20,26,.86);display:none;place-items:center;z-index:70;padding:30px}
+#lb.show{display:grid}
+#lb img{max-width:100%;max-height:100%;border-radius:8px}
+
+#sm{position:fixed;inset:0;background:rgba(12,20,26,.5);display:none;place-items:center;z-index:80;padding:20px}
+#sm.show{display:grid}
+#sm .box{background:#fff;border-radius:14px;padding:20px 22px 16px;width:min(470px,100%);box-shadow:0 18px 50px rgba(12,20,26,.22)}
+#sm h4{margin:0 0 3px;font-size:calc(var(--fs)*1.02);font-weight:650}
+#sm .sub{color:var(--dim);font-size:calc(var(--fs)*.82);margin-bottom:16px}
+#sm .row{display:flex;align-items:center;gap:10px}
+#sm input[type=number]{width:84px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:calc(var(--fs)*.98);text-align:right;-moz-appearance:textfield}
+#sm input[type=number]::-webkit-inner-spin-button,#sm input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#sm input[type=range]{flex:1;accent-color:var(--accent)}
+#sm .unit{color:var(--dim);font-size:calc(var(--fs)*.85)}
+#sm .presets{display:flex;gap:5px;flex-wrap:wrap;margin:14px 0 0}
+#sm .presets button{font-size:calc(var(--fs)*.78);padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink2);cursor:pointer}
+#sm .presets button.on{background:var(--tint);border-color:rgba(47,191,122,.55);color:#2b6b52}
+#sm .calc{margin-top:12px;color:var(--dim);font-size:calc(var(--fs)*.82);font-family:var(--mono)}
+#sm .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand">
+    <b>ETS 作业台</b>
+    <span class="sub" id="who">正在连接 ETS…</span>
+  </div>
+  <div class="tools">
+    <button class="ghost" id="btnAlways" title="一键展开所有答案">答案全显</button>
+    <button class="ghost" id="btnEts">打开 ETS</button>
+    <button class="ghost" id="btnReload">刷新</button>
+  </div>
+</div>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="railhead"><span>作业</span><span class="cnt" id="hwCount">0</span></div>
+    <div class="tabs" id="tabs">
+      <button data-st="1" class="on">待做</button>
+      <button data-st="3">逾期</button>
+      <button data-st="2">已完成</button>
+    </div>
+    <div class="list" id="hwList"></div>
+  </aside>
+  <main class="doc empty" id="doc"><span>左边选一套作业</span></main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="lb"><img alt=""></div>
+<div id="sm"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { st: 1, rows: [], plan: null, idx: 0, scored: {}, always: false, busy: false };
+
+  function api(p, opt) {
+    return fetch(p, opt).then(function (r) { return r.json(); });
+  }
+  function post(p, body) {
+    return api(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  }
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function r2(x) { return Math.round(Number(x || 0) * 100) / 100; }
+  function clock(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    return ("0" + Math.floor(s / 60)).slice(-2) + ":" + ("0" + (s % 60)).slice(-2);
+  }
+  // 单独课文/短文朗读套（mode=item，卷面 100、整套就这一句）→ 本题即 100 分
+  // 试卷套（mode=paper，卷面 40）→ 本题只是其中一块（转述 10、朗读 9）
+  function isStandalone() {
+    var p = S.plan;
+    if (!p) return false;
+    return String(p.mode || "").toLowerCase() === "item";
+  }
+  // 试卷里的大题（转述 picture / 朗读 read）才值得同时报卷面，
+  // 听选、听答这种小题只报本题分，免得「卷面 34/40」喧宾夺主
+  function showPaperTotal(it) {
+    if (isStandalone()) return false;
+    if (!/picture|read/i.test(String((it && it.type) || ""))) return false;
+    var setPt = Number((S.plan && S.plan.homework && S.plan.homework.total_point) || 0);
+    return setPt > 0 && setPt !== (Number(it.total_point) || 0);
+  }
+  // 提交成功后的一句话：口径跟题头/弹窗保持一致（r2 = 保留两位小数）
+  function scoreLine(it, pct) {
+    var r2 = function (x) { return Math.round(x * 100) / 100; };
+    var setPt = Number((S.plan && S.plan.homework && S.plan.homework.total_point) || 0);
+    var itPt = Number(it.total_point) || 0;
+    var p = Math.max(0, Math.min(1, Number(pct) || 0));
+    if (isStandalone() && setPt > 0) return "本题 " + r2(setPt * p) + " / " + setPt + " 分";
+    if (showPaperTotal(it)) {
+      return "卷面 " + r2(setPt * p) + " / " + setPt + " 分（本题 " + itPt + " 分 → " + r2(itPt * p) + " 分）";
+    }
+    return "本题 " + r2(itPt * p) + " / " + itPt + " 分";
+  }
+  function fmtDate(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s) return "";
+    if (/^\d{10}$/.test(s)) {
+      var d = new Date(Number(s) * 1000);
+      return (d.getMonth() + 1) + "-" + ("0" + d.getDate()).slice(-2);
+    }
+    return s.slice(5, 10) || s;
+  }
+
+  /* ---------- 顶部状态 ---------- */
+  function loadStatus() {
+    return api("/api/status").then(function (r) {
+      if (r.ok && r.ets) {
+        var u = r.ets.user || {};
+        $("who").textContent = (u.name || "已连接") + " · " + (u.school_name || "") + (u.grade_name ? " " + u.grade_name : "") + " · 端口 " + r.port;
+      } else {
+        $("who").textContent = "未连上 ETS：" + (r.error || "未知");
+      }
+    }).catch(function (e) { $("who").textContent = "本机服务未启动"; });
+  }
+
+  /* ---------- 作业列表 ---------- */
+  function typeChip(row) {
+    var s = row.struct || {};
+    var n = (s.contents || []).length;
+    var t = (s.contents && s.contents[0] && (s.contents[0].first_type_name || s.contents[0].group_name)) || "";
+    return t ? String(t).replace(/\s+/g, " ").slice(0, 8) : (n ? n + " 篇" : "作业");
+  }
+  function loadList() {
+    $("hwList").innerHTML = "";
+    var wrap = el("div", "empty", "读取中…");
+    $("hwList").appendChild(wrap);
+    return api("/api/homeworks?status=" + S.st).then(function (r) {
+      $("hwList").innerHTML = "";
+      if (!r.ok) { $("hwList").appendChild(el("div", "empty", r.error || "读取失败")); return; }
+      S.rows = r.rows || [];
+      $("hwCount").textContent = S.rows.length;
+      if (!S.rows.length) {
+        $("hwList").appendChild(el("div", "empty", S.st === 1 ? "没有待做作业 · 去「逾期」看看" : "没有记录"));
+        return;
+      }
+      S.rows.forEach(function (row) {
+        var b = el("button", "hw");
+        var n = el("div", "n");
+        var name = el("b", null, row.name || ("作业 " + row.id));
+        var date = el("i", null, fmtDate(row.end || row.end_time || ""));
+        n.appendChild(name); n.appendChild(date);
+        // 课文/朗读这类「一句 5 分、卷面 100 分」的作业，ETS 的 point 是原始分（4.25），
+        // 客户端显示的是百分制 avg_point（85）。这里跟客户端统一。
+        var isItem = String(row.item_type) === "1";
+        var avg = Number(row.avg_point);
+        var scoreTxt = isItem && isFinite(avg) && avg > 0
+          ? avg + "/100"
+          : ((row.point != null ? row.point + "/" : "") + (row.total_point || 0));
+        var m = el("div", "m", typeChip(row) + " · " + scoreTxt + " 分");
+        b.appendChild(n); b.appendChild(m);
+        b._row = row;
+        b.onclick = function () { openHomework(row.id, b); };
+        $("hwList").appendChild(b);
+      });
+    });
+  }
+
+  /* ---------- 详情 ---------- */
+  function openHomework(id, btn) {
+    Array.prototype.forEach.call(document.querySelectorAll(".hw"), function (x) { x.classList.remove("on"); });
+    if (btn) btn.classList.add("on");
+    S.plan = null; S.idx = 0; S.scored = {};
+    $("doc").classList.remove("empty");
+    $("doc").innerHTML = "";
+    $("doc").appendChild(el("div", "empty", "读取作业…"));
+    api("/api/homework?id=" + encodeURIComponent(id)).then(function (r) {
+      if (!r.ok) { $("doc").innerHTML = ""; $("doc").appendChild(el("div", "empty", r.error || "读取失败")); return; }
+      S.plan = r.plan;
+      renderDoc();
+    });
+  }
+
+  function renderDoc() {
+    var p = S.plan, doc = $("doc");
+    doc.innerHTML = "";
+    var head = el("div", "doc-head");
+    var left = el("div");
+    left.appendChild(el("h1", null, p.homework.name));
+    var meta = el("div", "doc-meta",
+      (p.mode === "paper" ? "整卷 " + p.items.length + " 篇" : p.items.length + " 句") +
+      " · 共 " + (p.homework.total_point || 0) + " 分" +
+      (p.homework.deadline ? " · 截止 " + fmtDate(p.homework.deadline) : ""));
+    left.appendChild(meta);
+    var chips = el("div", "chips");
+    chips.appendChild(el("span", "chip", p.mode === "paper" ? "整卷提交" : "逐句提交"));
+    chips.appendChild(el("span", "chip", "set " + p.setKey));
+    chips.appendChild(el("span", "chip " + (p.items.some(function (i) { return i.hasContent; }) ? "ok" : "warn"),
+      "本地原文 " + (p.items.some(function (i) { return i.hasContent; }) ? "有" : "缺")));
+    if (p.score && (p.score.total || p.score.point)) {
+      chips.appendChild(el("span", "chip got",
+        "已得 " + r2(p.score.point || 0) + " / " + r2(p.score.total || 0) + " 分"));
+    }
+    left.appendChild(chips);
+    var right = el("div", "foot");
+    right.style.marginTop = "0";
+    var btnAll = el("button", "solid", "提交整套");
+    btnAll.onclick = function () { submitAll(btnAll); };
+    right.appendChild(btnAll);
+    head.appendChild(left); head.appendChild(right);
+    doc.appendChild(head);
+
+    // 题号
+    var pager = el("div", "pager");
+    p.items.forEach(function (it, i) {
+      var b = el("button", "pg" + (i === S.idx ? " on" : "") + (S.scored[i] ? " done" : "") +
+        (it.got != null ? " scored" : ""), String(it.order || (i + 1)));
+      if (it.got != null) {
+        var sc0 = S.plan && S.plan.homework ? Number(S.plan.homework.total_point || 0) : 0;
+        var st0 = isStandalone();
+        var pTot = st0 ? (sc0 || Number(it.total_point) || 0) : Number(it.total_point) || 0;
+        var pGot = (st0 && Number(it.total_point) > 0) ? r2(it.got / it.total_point * pTot) : r2(it.got);
+        b.title = "已得 " + pGot + " / " + r2(pTot) + " 分" +
+          (it.gotPct != null ? "（" + it.gotPct + "%）" : "");
+      }
+      b.onclick = function () { S.idx = i; renderDoc(); };
+      pager.appendChild(b);
+    });
+    doc.appendChild(pager);
+
+    doc.appendChild(renderItem(p.items[S.idx]));
+  }
+
+  function renderItem(it) {
+    var p = S.plan;
+    var box = el("section", "q");
+    if (!it) return box;
+    var top = el("div", "q-top");
+    top.appendChild(el("span", "t", it.title || ("第 " + it.order + " 题")));
+    // 两种套：
+    //   ① 单独课文/短文朗读（mode=item，卷面 100）：整套就是这一句，本题即卷面 100 分
+    //   ② 试卷（mode=paper，卷面 40）：本题只是卷面里的一块（转述 10、朗读 9）
+    var setPt = Number((p && p.homework && p.homework.total_point) || 0);
+    var itPt = Number(it.total_point) || 0;
+    var stand = isStandalone();
+    var ptTxt = stand
+      ? "本题 " + (setPt || itPt) + " 分"
+      : (showPaperTotal(it) ? "卷面 " + setPt + " 分 · 本题 " + itPt + " 分" : "本题 " + itPt + " 分");
+    top.appendChild(el("span", "pt", ptTxt));
+    if (it.got != null) {
+      // 换算成跟题头同一把尺子：独立朗读套按卷面 100 报，试卷套按本题满分报
+      var dTot = stand ? (setPt || itPt) : itPt;
+      var dGot = (stand && itPt > 0) ? r2(it.got / itPt * dTot) : r2(it.got);
+      top.appendChild(el("span", "got",
+        "已得 " + dGot + " / " + r2(dTot) + " 分" +
+        (it.gotPct != null ? "（" + it.gotPct + "%）" : "")));
+    } else if (!it.displayOnly && p && p.score) {
+      top.appendChild(el("span", "nogot", "未作答"));
+    }
+    box.appendChild(top);
+
+    var isChoose = /choose/i.test(it.type || "");
+    if (isChoose) {
+      // 听后选择：不用录音，ETS 只给答案字母（选项文本常常是空的）
+      if (it.audio) box.appendChild(player(it.audio));
+      box.appendChild(el("p", "note", "选择题不用录音：点开下面「答案」看听力原文和正确选项，提交按答案字母判分（每小题 1.5 分）。"));
+      box.appendChild(answerBox(it));
+      box.appendChild(footer(it));
+      return box;
+    }
+
+    if (it.text) {
+      box.appendChild(el("p", "script", it.text));
+    } else {
+      box.appendChild(el("p", "script dim", "这套作业的原文还没下载到本机（ETS 尚未解包）。"));
+      var note = el("div", "note", "在 ETS 客户端里点开这套作业一次（不用做），作业台就能读到原文和答案；这里录完音仍可评分提交。");
+      box.appendChild(note);
+    }
+    if (it.audio) box.appendChild(player(it.audio));
+    if (it.image) {
+      var img = el("img", "pic"); img.src = it.image; img.alt = "配图";
+      img.onclick = function () { $("lb").classList.add("show"); $("lb").firstChild.src = it.image; };
+      box.appendChild(img);
+    }
+    box.appendChild(answerBox(it));
+    box.appendChild(recordBox(it));
+    box.appendChild(footer(it));
+    return box;
+  }
+
+  function player(src) {
+    var row = el("div", "media");
+    var btn = el("button", "play");
+    btn.setAttribute("aria-label", "播放");
+    var track = el("div", "track");
+    var fill = el("i", "fill");
+    track.appendChild(fill);
+    var t = el("span", "t", "00:00");
+    var d = el("span", "t", "0:00");
+    var a = new Audio(src);
+    a.preload = "metadata";
+    btn.onclick = function () {
+      if (a.paused) {
+        Array.prototype.forEach.call(document.querySelectorAll("audio"), function (x) { x.pause(); });
+        a.play(); btn.classList.add("on"); btn.setAttribute("aria-label", "暂停");
+      } else { a.pause(); btn.classList.remove("on"); btn.setAttribute("aria-label", "播放"); }
+    };
+    a.onended = function () { btn.classList.remove("on"); btn.setAttribute("aria-label", "播放"); fill.style.width = "0"; t.textContent = "00:00"; };
+    a.onloadedmetadata = function () { d.textContent = clock(a.duration); };
+    a.ontimeupdate = function () {
+      var pct = a.duration ? a.currentTime / a.duration : 0;
+      fill.style.width = (pct * 100) + "%";
+      t.textContent = clock(a.currentTime);
+    };
+    track.onclick = function (e) {
+      var r = track.getBoundingClientRect();
+      if (a.duration) a.currentTime = ((e.clientX - r.left) / r.width) * a.duration;
+    };
+    row.appendChild(btn); row.appendChild(t); row.appendChild(track); row.appendChild(d);
+    row.appendChild(a);
+    return row;
+  }
+
+  function answerBox(it) {
+    var d = el("details", "ans");
+    var isChoose = /choose/i.test(it.type || "");
+    if (S.always) d.open = true;
+    var list = it.questions || [];
+    var s = el("summary", null, "答案" + (list.length ? "（" + list.length + " 题）" : ""));
+    d.appendChild(s);
+    var body = el("div", "body");
+    if (isChoose && it.text) {
+      body.appendChild(el("div", "qq", "听力材料原文"));
+      body.appendChild(el("p", "script", it.text));
+    }
+    list.forEach(function (q) {
+      var row = el("div", "qa");
+      var sameAsText = q.answer && it.text && q.answer.trim() === it.text.trim();
+      if (q.q && !sameAsText) row.appendChild(el("div", "qq", q.n ? q.n + ". " + q.q : q.q));
+      if (q.answer && !sameAsText) row.appendChild(el("div", "aa", isChoose ? "答案 " + q.answer : q.answer));
+      if (q.options && q.options.length) {
+        var ops = el("div", "op");
+        var pick = String(q.answer || "").trim().slice(0, 1).toUpperCase();
+        q.options.forEach(function (o, i) {
+          var k = o.k || String.fromCharCode(65 + i);
+          var b = el("b", k.trim().toUpperCase() === pick ? "ok" : null, k + ". ");
+          ops.appendChild(b);
+          ops.appendChild(document.createTextNode((o.t || "") + "  "));
+        });
+        row.appendChild(ops);
+      }
+      if (q.keywords) row.appendChild(el("div", "op", "关键词：" + q.keywords));
+      if (q.std && q.std.length) {
+        var refs = /picture/i.test(it.type || "") ? [q.std[0]] : q.std.slice(1, 4);
+        if (refs.length) row.appendChild(el("div", "op", "参考：" + refs.join(" / ")));
+      }
+      if (!row.childNodes.length) return;
+      body.appendChild(row);
+    });
+    if (it.points && it.points.length) {
+      body.appendChild(el("div", "qq", "内容要点"));
+      var ul = el("ul", "pts");
+      it.points.forEach(function (x) { ul.appendChild(el("li", null, x)); });
+      body.appendChild(ul);
+    }
+    if (isChoose) {
+      var hasOpts = list.some(function (q) { return q.options && q.options.length; });
+      if (!hasOpts) body.appendChild(el("div", "op", "ETS 的选项文本没随内容包下来，按上面的字母对卷面即可。"));
+    }
+    if (!body.childNodes.length) {
+      body.appendChild(el("div", "op", isChoose ? "这套题的答案字段是空的。" : (it.text ? "原文即答案，见上方。" : "这道题没有可显示的答案字段。")));
+    }
+    d.appendChild(body);
+    return d;
+  }
+
+  function recordBox(it) {
+    var box = el("div", "rec");
+    var row = el("div", "rec-row");
+    var mic = el("button", "mic", "开始录音");
+    var tm = el("span", "rec-time", "00:00");
+    var hint = el("span", "pt", "读完点停止，自动识别打分");
+    row.appendChild(mic); row.appendChild(tm);
+    var dev = el("select", "dev");
+    dev.title = "选择麦克风";
+    row.appendChild(dev);
+    var up = el("label", "mic alt");
+    var upText = el("span", null, "上传录音");
+    var file = el("input"); file.type = "file"; file.accept = "audio/*"; file.hidden = true;
+    up.appendChild(upText); up.appendChild(file);
+    row.appendChild(up); row.appendChild(hint);
+    box.appendChild(row);
+
+    var meter = el("div", "meter"); var mfill = el("i");
+    meter.appendChild(mfill);
+    box.appendChild(meter);
+
+    var out = el("div", "rec-out");
+    var bar = el("div", "scorebar");
+    var num = el("span", "score-num", "0%");
+    var bg = el("div", "bar-bg"); var fill = el("i");
+    bg.appendChild(fill);
+    bar.appendChild(num); bar.appendChild(bg);
+    out.appendChild(bar);
+    var heard = el("div", "heard");
+    out.appendChild(heard);
+    var qcEl = el("div", "qc");
+    qcEl.style.display = "none";
+    out.appendChild(qcEl);
+    box.appendChild(out);
+
+    // 录音体检：只描述这条录音本身（电平/削波/断音/齿音），不参与打分
+    function renderQc(q) {
+      if (!q || !q.ok) { qcEl.style.display = "none"; return; }
+      qcEl.className = "qc" + (q.flags && q.flags.some(function (f) { return f.lv === "bad"; }) ? " bad"
+        : (q.flags && q.flags.length ? " warn" : ""));
+      qcEl.innerHTML = "";
+      var head = el("div", "head");
+      head.appendChild(el("span", "dot"));
+      head.appendChild(document.createTextNode(q.flags && q.flags.length ? "录音体检：有 " + q.flags.length + " 处要注意" : "录音体检：干净"));
+      qcEl.appendChild(head);
+      var kv = el("div", "kv");
+      kv.textContent = "峰值 " + q.peakDb + " dB · 音量 " + q.rmsDb + " dB · 削波 " + q.clipRuns
+        + " · 有声占比 " + Math.round((q.voiceRatio || 0) * 100) + "% · 齿音 " + (q.hf * 10000).toFixed(0) + "‱";
+      qcEl.appendChild(kv);
+      if (q.flags && q.flags.length) {
+        var ul = document.createElement("ul");
+        q.flags.forEach(function (f) { ul.appendChild(el("li", null, f.text)); });
+        qcEl.appendChild(ul);
+      }
+      qcEl.style.display = "";
+    }
+
+    var rec = { on: false, ctx: null, stream: null, node: null, an: null, buf: [], timer: null, t0: 0, secs: 0 };
+
+    // 麦克风列表（没有权限时 label 是空的，先给个占位）
+    function fillDevices() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      navigator.mediaDevices.enumerateDevices().then(function (list) {
+        var inputs = list.filter(function (d) { return d.kind === "audioinput"; });
+        var saved = localStorage.getItem("ets.mic") || "";
+        dev.innerHTML = "";
+        if (!inputs.length) { var o0 = el("option", null, "没有可用麦克风"); dev.appendChild(o0); return; }
+        var found = false;
+        inputs.forEach(function (d, i) {
+          var o = el("option", null, d.label || ("麦克风 " + (i + 1)));
+          o.value = d.deviceId;
+          if (d.deviceId === saved) { o.selected = true; found = true; }
+          dev.appendChild(o);
+        });
+        if (!found && inputs[0]) { dev.value = inputs[0].deviceId; localStorage.setItem("ets.mic", inputs[0].deviceId); }
+      }).catch(function () {});
+    }
+    fillDevices();
+    dev.onchange = function () {
+      localStorage.setItem("ets.mic", dev.value || "");
+      if (rec.on) { stop(true); toast("换好了，再点一次开始录音"); }
+    };
+
+    function start() {
+      var want = localStorage.getItem("ets.mic") || dev.value || "";
+      var base = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+      var cons = Object.assign({}, base);
+      if (want) cons.deviceId = { exact: want };
+      navigator.mediaDevices.getUserMedia({ audio: cons })
+        .catch(function (e) {
+          if (e && (e.name === "OverconstrainedError" || e.name === "NotFoundError")) {
+            localStorage.removeItem("ets.mic");
+            return navigator.mediaDevices.getUserMedia({ audio: base });
+          }
+          throw e;
+        })
+        .then(function (stream) {
+          rec.stream = stream;
+          rec.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          var src = rec.ctx.createMediaStreamSource(stream);
+          rec.node = rec.ctx.createScriptProcessor(4096, 1, 1);
+          rec.an = rec.ctx.createAnalyser(); rec.an.fftSize = 1024;
+          rec.buf = [];
+          rec.node.onaudioprocess = function (e) {
+            rec.buf.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+          };
+          src.connect(rec.an);
+          src.connect(rec.node);
+          rec.node.connect(rec.ctx.destination);
+          rec.on = true; rec.t0 = Date.now();
+          mic.classList.add("on"); mic.textContent = "停止并评分";
+          meter.classList.add("show");
+          fillDevices();
+          var arr = new Uint8Array(rec.an.fftSize);
+          rec.timer = setInterval(function () {
+            tm.textContent = clock((Date.now() - rec.t0) / 1000);
+            var lv = 0;
+            try {
+              rec.an.getByteTimeDomainData(arr);
+              for (var i = 0; i < arr.length; i++) { var v = (arr[i] - 128) / 128; lv += v * v; }
+              lv = Math.sqrt(lv / arr.length);
+            } catch (e) {}
+            mfill.style.width = Math.min(100, Math.round(lv * 400)) + "%";
+            meter.classList.toggle("hot", lv > 0.02);
+          }, 120);
+        })
+        .catch(function (e) {
+          var name = (e && e.name) || "";
+          var why = name === "NotFoundError" || name === "DevicesNotFoundError"
+            ? "这台电脑没找到麦克风，用「上传录音」提交也行。"
+            : name === "NotAllowedError" || name === "PermissionDeniedError" || /denied/i.test(String(e && e.message))
+              ? "浏览器拦了麦克风：地址栏左边的图标 → 麦克风改成「允许」→ 刷新本页；现在也能用「上传录音」。"
+              : "麦克风打不开（" + (e && e.message || e) + "）：可以用「上传录音」。";
+          hint.textContent = why;
+          hint.className = "pt warn";
+          toast(why);
+        });
+    }
+
+    function stop(silent) {
+      rec.on = false;
+      clearInterval(rec.timer);
+      meter.classList.remove("show");
+      if (silent) {
+        mic.classList.remove("on"); mic.disabled = false; mic.textContent = "开始录音";
+        try { rec.node.disconnect(); rec.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        tm.textContent = "00:00";
+        return;
+      }
+      mic.classList.remove("on"); mic.disabled = true; mic.textContent = "识别中…";
+      clearInterval(rec.timer); rec.on = false;
+      var rate = rec.ctx ? rec.ctx.sampleRate : 48000;
+      try { rec.node.disconnect(); rec.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      var total = rec.buf.reduce(function (n, c) { return n + c.length; }, 0);
+      var all = new Float32Array(total), off = 0;
+      rec.buf.forEach(function (c) { all.set(c, off); off += c.length; });
+      var wav = encodeWav(downsample(all, rate, 16000), 16000);
+      var b64 = arrayBufferToBase64(wav);
+      rec.secs = Math.round((( Date.now() - rec.t0) / 1000) * 10) / 10;
+      if (total < 4000) { mic.disabled = false; mic.textContent = "开始录音"; toast("录得太短了"); return; }
+      send(b64, rec.secs);
+    }
+
+    function send(b64, secs) {
+      mic.disabled = true; mic.textContent = "识别中…";
+      post("/api/score", {
+        wav: b64, target: it.text || "", points: it.points || [], category: it.type || "",
+        mode: it.points && it.points.length ? "both" : "both", culture: "en-US"
+      }).then(function (r) {
+        mic.disabled = false; mic.textContent = "重新录音";
+        out.classList.add("show");
+        if (!r.ok) { toast("评分失败：" + (r.error || "")); return; }
+        renderQc(r.qc);
+        var pct = Math.round((r.pct || 0) * 100);
+        var isAc = r.engine === "ACOUSTIC";
+        if (!isAc && !r.heard && !r.auto) {
+          num.textContent = "—"; fill.style.width = "0";
+          heard.innerHTML = "";
+          heard.appendChild(document.createTextNode("没识别到语音。"));
+          heard.appendChild(el("em", null, "　换个麦克风再录，或点「上传录音」用录好的文件。"));
+          toast("没声音：换个麦克风试试");
+          return;
+        }
+        num.textContent = pct + "%";
+        fill.style.width = pct + "%";
+        S.scored[S.idx] = { pct: r.pct || 0, heard: r.heard, secs: secs };
+        heard.innerHTML = "";
+        if (isAc) {
+          var dts = r.dims || {};
+          heard.appendChild(document.createTextNode("声学对齐 " + pct + "%（≈ETS " + (r.score5 || 0) + "/5）"));
+          heard.appendChild(el("em", null, "　完整 " + Math.round((dts.completeness || 0) * 100) + "% · 流利 " + Math.round((dts.fluency || 0) * 100) + "% · 语速 " + Math.round((dts.rate || 0) * 100) + "% · " + Math.round((r.seconds || secs)) + "s"));
+        } else {
+        heard.appendChild(document.createTextNode("识别到：" + (r.heard || "（空）")));
+        heard.appendChild(el("em", null, "　覆盖 " + Math.round((r.coverage || 0) * 100) + "% · " + (r.seconds || secs) + "s · " + (r.auto ? "无原文按流利度" : "引擎 " + (r.engine || "SAPI"))));
+        }
+        toast("本题 " + scoreLine(it, (Number(pct) || 0) / 100));
+        var pgs = document.querySelectorAll(".pg");
+        if (pgs[S.idx]) pgs[S.idx].classList.add("done");
+      }).catch(function (e) { mic.disabled = false; mic.textContent = "重新录音"; toast("评分失败：" + e); });
+    }
+
+    file.onchange = function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      upText.textContent = "读取中…";
+      f.arrayBuffer().then(function (buf) {
+        var ac = new (window.AudioContext || window.webkitAudioContext)();
+        return ac.decodeAudioData(buf).then(function (ab) {
+          var mono = ab.getChannelData(0);
+          var wav = encodeWav(downsample(mono, ab.sampleRate, 16000), 16000);
+          upText.textContent = "上传录音";
+          return { b64: arrayBufferToBase64(wav), secs: Math.round(ab.duration * 10) / 10 };
+        });
+      }).then(function (r) { send(r.b64, r.secs); })
+        .catch(function (e) { upText.textContent = "上传录音"; toast("这个文件解不开：" + (e && e.message || e)); });
+    };
+
+    mic.onclick = function () { if (rec.on) stop(); else start(); };
+    return box;
+  }
+
+  function footer(it) {
+    var f = el("div", "foot");
+    var l = el("div", "left");
+    var prev = el("button", "ghost", "上一题");
+    var next = el("button", "ghost", "下一题");
+    prev.disabled = S.idx <= 0;
+    next.disabled = S.idx >= S.plan.items.length - 1;
+    prev.onclick = function () { S.idx--; renderDoc(); };
+    next.onclick = function () { S.idx++; renderDoc(); };
+    l.appendChild(prev); l.appendChild(next);
+
+    var r = el("div", "right");
+    var isChoose = /choose/i.test(it.type || "");
+    if (!isChoose && !it.displayOnly) {
+      var full = el("button", "ghost", "分数提交");
+      full.title = "不录音，按你填的百分比提交（默认 100%）";
+      full.onclick = function () { openScore(it); };
+      r.appendChild(full);
+    }
+    var send = el("button", "solid", "提交本题");
+    send.onclick = function () { submitOne(it, send); };
+    r.appendChild(send);
+
+    f.appendChild(l); f.appendChild(r);
+    return f;
+  }
+
+  /* ---------- 音频工具 ---------- */
+  function downsample(buf, from, to) {
+    if (from === to) return buf;
+    var ratio = from / to, len = Math.round(buf.length / ratio), out = new Float32Array(len);
+    for (var i = 0; i < len; i++) {
+      var s = Math.round(i * ratio), e = Math.min(buf.length, Math.round((i + 1) * ratio));
+      var sum = 0, n = 0;
+      for (var j = s; j < e; j++) { sum += buf[j]; n++; }
+      out[i] = n ? sum / n : 0;
+    }
+    return out;
+  }
+  function encodeWav(samples, rate) {
+    var buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+    function str(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+    str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVE");
+    str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, samples.length * 2, true);
+    var off = 44;
+    for (var i = 0; i < samples.length; i++, off += 2) {
+      var s = Math.max(-1, Math.min(1, samples[i]));
+      v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return buf;
+  }
+  function arrayBufferToBase64(buf) {
+    var bytes = new Uint8Array(buf), s = "", i;
+    for (i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  /* ---------- 提交 ---------- */
+  function lettersOf(it) {
+    return (it.questions || []).map(function (q) {
+      return String(q.answer || "").trim().slice(0, 1).toUpperCase();
+    }).filter(function (x) { return /^[A-D]$/.test(x); });
+  }
+  function payloadFor(list) {
+    var p = S.plan;
+    return {
+      id: p.homework.id, apiRid: p.apiResourceId, setKey: p.setKey, fc: p.first_column_id,
+      mode: p.mode, useTime: 180,
+      items: list.map(function (it) {
+        return {
+          entity_id: it.entity_id, meta: it.meta, order: it.order, title: it.title,
+          type: it.type, total_point: it.total_point, pct: it.pct,
+          qCount: Math.max(1, (it.questions || []).length || 1),
+          letters: /choose/i.test(it.type || "") ? lettersOf(it) : [],
+          displayOnly: !!it.displayOnly,
+        };
+      }),
+    };
+  }
+  function submitOne(it, btn) {
+    var isChoose = /choose/i.test(it.type || "");
+    var sc = S.scored[S.idx];
+    if (!sc && !isChoose) { toast("先录音评分"); return; }
+    btn.disabled = true; btn.textContent = "提交中…";
+    post("/api/submit", payloadFor([Object.assign({}, it, { pct: sc ? sc.pct : 1 })])).then(function (r) {
+      btn.disabled = false; btn.textContent = "提交本题";
+      if (r.ok) toast("已提交：" + (sc ? scoreLine(it, sc.pct) : "按答案满分")); else toast("提交失败：" + ((r.results && r.results[0] && r.results[0].msg) || r.error || ""));
+    }).catch(function (e) { btn.disabled = false; btn.textContent = "提交本题"; toast("提交失败：" + e); });
+  }
+  // 分数对话框：范围 0–100，默认沿用上一次
+  function openScore(it) {
+    var box = $("sm");
+    box.innerHTML = "";
+    var wrap = el("div", "box");
+    wrap.appendChild(el("h4", null, "提交分数"));
+    // 单独课文/短文朗读：本题 = 卷面 = 100 分，百分比直接就是卷面分
+    // 试卷：本题只是卷面里的一块（转述 10 分 / 朗读 9 分），两行换算都给出
+    var setTotal0 = Number((S.plan && S.plan.homework && S.plan.homework.total_point) || 0);
+    var perTotal = Number(it.total_point) || 0;
+    var stand = isStandalone();
+    if (stand && setTotal0 > 0) perTotal = setTotal0;
+    // 只有试卷里的大题（转述/朗读）才带卷面一行，小题只报本题
+    var scaled = showPaperTotal(it);
+    var subTxt = (it.title || ("第 " + it.order + " 题")) + (scaled
+      ? " · 卷面 " + setTotal0 + " 分（本题 " + perTotal + " 分）"
+      : " · 本题 " + perTotal + " 分");
+    wrap.appendChild(el("div", "sub", subTxt));
+
+    var raw = localStorage.getItem("etsLastPct");
+    var last = (raw === null || raw === "") ? 90 : Number(raw);
+    if (!isFinite(last) || last < 0 || last > 100) last = 90;
+
+    var row = el("div", "row");
+    var range = document.createElement("input");
+    range.type = "range"; range.min = "0"; range.max = "100"; range.step = "1"; range.value = String(last);
+    var num = document.createElement("input");
+    num.type = "number"; num.min = "0"; num.max = "100"; num.step = "0.5"; num.value = String(last);
+    row.appendChild(range); row.appendChild(num); row.appendChild(el("span", "unit", "%"));
+    wrap.appendChild(row);
+
+    var calc = el("div", "calc", "");
+    var presetBox = el("div", "presets");
+    var presets = [60, 70, 75, 80, 85, 90, 95, 100];
+    var btns = [];
+    function sync(src) {
+      var v = Number(src === "range" ? range.value : num.value);
+      if (!isFinite(v)) v = 0;
+      v = Math.max(0, Math.min(100, v));
+      if (src === "range") num.value = String(v); else range.value = String(v);
+      var r2 = function (x) { return Math.round(x * 100) / 100; };
+      var t;
+      if (stand) {
+        // 本题 100 分：百分比就是分数
+        t = "本题 " + r2(v) + " / " + setTotal0 + " 分";
+      } else if (scaled) {
+        // 试卷：卷面 40 分里的本题（转述 10 / 朗读 9）
+        t = "卷面 " + r2(setTotal0 * v / 100) + " / " + setTotal0 + " 分（本题 " + perTotal + " 分 → " + r2(perTotal * v / 100) + " 分）";
+      } else {
+        t = "本题满分 " + perTotal + " 分 → " + r2(perTotal * v / 100) + " 分";
+      }
+      calc.textContent = t;
+      btns.forEach(function (b) { b.classList.toggle("on", Number(b.dataset.v) === v); });
+    }
+    range.oninput = function () { sync("range"); };
+    num.oninput = function () { sync("num"); };
+    presets.forEach(function (p) {
+      var b = el("button", null, p + "%");
+      b.dataset.v = String(p);
+      b.onclick = function () { num.value = String(p); range.value = String(p); sync("num"); };
+      btns.push(b); presetBox.appendChild(b);
+    });
+    wrap.appendChild(presetBox);
+    wrap.appendChild(calc);
+
+    var acts = el("div", "acts");
+    var cancel = el("button", "ghost", "取消");
+    var ok = el("button", "solid", "提交");
+    cancel.onclick = function () { box.classList.remove("show"); };
+    ok.onclick = function () {
+      var v = Math.max(0, Math.min(100, Number(num.value) || 0));
+      localStorage.setItem("etsLastPct", String(v));
+      box.classList.remove("show");
+      submitFull(it, ok, v / 100, v);
+    };
+    acts.appendChild(cancel); acts.appendChild(ok);
+    wrap.appendChild(acts);
+    box.appendChild(wrap);
+    box.classList.add("show");
+    sync("num");
+    setTimeout(function () { num.focus(); num.select(); }, 30);
+  }
+
+  function submitFull(it, btn, pct, pctShown) {
+    var old = btn.textContent;
+    btn.disabled = true; btn.textContent = "提交中…";
+    post("/api/submit", payloadFor([Object.assign({}, it, { pct: pct })])).then(function (r) {
+      btn.disabled = false; btn.textContent = old;
+      if (r.ok) {
+        S.scored[S.idx] = { pct: pct, heard: "(指定分数提交，" + pctShown + "%，未录音)", secs: 0 };
+        renderDoc();
+        toast("已提交：" + scoreLine(it, pct));
+      } else {
+        toast("提交失败：" + ((r.results && r.results[0] && r.results[0].msg) || r.error || ""));
+      }
+    }).catch(function (e) { btn.disabled = false; btn.textContent = old; toast("提交失败：" + e); });
+  }
+  function submitAll(btn) {
+    var p = S.plan;
+    var list = [];
+    p.items.forEach(function (it, i) {
+      if (it.displayOnly) return;
+      var sc = S.scored[i];
+      var isChoose = /choose/i.test(it.type || "");
+      if (isChoose) { list.push(Object.assign({}, it, { pct: 1 })); return; }
+      if (sc && sc.pct > 0) list.push(Object.assign({}, it, { pct: sc.pct }));
+    });
+    if (!list.length) { toast("还没有能提交的题：选择题不用录，其余先录音评分"); return; }
+    btn.disabled = true; btn.textContent = "提交中…";
+    post("/api/submit", payloadFor(list)).then(function (r) {
+      btn.disabled = false; btn.textContent = "提交整套";
+      if (r.ok) { toast("已提交 " + list.length + " 个题块"); loadList(); }
+      else toast("提交失败：" + ((r.results && r.results.filter(function (x) { return !x.ok; })[0] || {}).msg || r.error || ""));
+    }).catch(function (e) { btn.disabled = false; btn.textContent = "提交整套"; toast("提交失败：" + e); });
+  }
+
+  /* ---------- 事件 ---------- */
+  $("tabs").onclick = function (e) {
+    var b = e.target.closest("button[data-st]");
+    if (!b) return;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle("on", x === b); });
+    S.st = Number(b.dataset.st);
+    loadList();
+  };
+  $("btnAlways").onclick = function () {
+    S.always = !S.always;
+    this.classList.toggle("on", S.always);
+    document.documentElement.dataset.always = S.always ? "1" : "0";
+    Array.prototype.forEach.call(document.querySelectorAll("details.ans"), function (d) { d.open = S.always; });
+  };
+  $("btnEts").onclick = function () { post("/api/relaunch", {}).then(function () { toast("已唤起 ETS"); }); };
+  $("btnReload").onclick = function () { loadStatus(); loadList(); toast("已刷新"); };
+  $("lb").onclick = function () { this.classList.remove("show"); };
+  document.addEventListener("keydown", function (e) {
+    if (e.target.matches("input,textarea")) return;
+    if (e.key === "ArrowRight" && S.plan && S.idx < S.plan.items.length - 1) { S.idx++; renderDoc(); }
+    if (e.key === "ArrowLeft" && S.plan && S.idx > 0) { S.idx--; renderDoc(); }
+    if (e.key === "a" && S.plan) { $("btnAlways").click(); }
+  });
+
+  loadStatus();
+  loadList().then(function () {
+    var hw = (new URLSearchParams(location.search)).get("hw");
+    if (hw) openHomework(hw);
+  });
+})();
+</script>
+</body>
+</html>

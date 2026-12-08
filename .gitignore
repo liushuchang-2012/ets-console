@@ -1,19 +1,19 @@
-# deps / build
-node_modules/
-dist/
+# 依赖 / 运行时（便携版下载到这里）
+/node/
+/runtime/
 
-# runtime
+# 本机产物
+/data/
 *.log
-logs/
-*.pid
+*.wav
+*.tmp
 
-# OS / editor
+# 编辑器 / 系统
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
 desktop.ini
-.idea/
-.vscode/
 
-# local config
-.env
-config.local.json
+# 打包中间产物
+/dist/
